@@ -6,6 +6,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import org.example.psql_db_app.DatabaseManager.ValidationResult; // Этот импорт уже был у тебя
 
 import java.io.IOException;
 
@@ -20,12 +21,13 @@ public class MainApplication extends Application {
         checkSettingsAndLaunch();
     }
 
-    // Проверяет ДБ при старте: Успех -> главный экран, Провал -> настройки.
+    // Проверяет ДБ и схему при старте: Успех -> главный экран, Провал -> настройки.
     private void checkSettingsAndLaunch() {
         DbSettings settings = settingsService.loadSettings();
-        if (DatabaseManager.checkConnection(settings)) {
+        if (DatabaseManager.checkConnectionAndSchema(settings) == ValidationResult.SUCCESS) {
             showMainWindow();
         } else {
+            // При любой ошибке (нет подключения ИЛИ нет схемы) показываем настройки
             showSettingsWindow(true); // true = первичная настройка
         }
     }

@@ -7,5 +7,6 @@ public record DbSettings(
         int port,
         String dbName,
         String user,
-        String password
+        String password,
+        String schema
 ) {}

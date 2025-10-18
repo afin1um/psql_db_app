@@ -13,16 +13,12 @@ public class SettingsController {
     @FXML private TextField dbNameField;
     @FXML private TextField userField;
     @FXML private PasswordField passwordField;
+    @FXML private TextField schemaField;
 
     private final SettingsService settingsService = new SettingsService();
-
-    // Флаг успешного сохранения для MainApplication.
     private boolean saveSuccessful = false;
-
-    // Ссылка на главный класс MainApplication.
     private MainApplication mainApp;
 
-    // Заполняет поля текущими настройками при загрузке.
     @FXML
     public void initialize() {
         DbSettings settings = settingsService.loadSettings();
@@ -31,9 +27,9 @@ public class SettingsController {
         dbNameField.setText(settings.dbName());
         userField.setText(settings.user());
         passwordField.setText(settings.password());
+        schemaField.setText(settings.schema());
     }
 
-    // Получает ссылку на главный класс приложения.
     public void setMainApp(MainApplication mainApp) {
         this.mainApp = mainApp;
     }
@@ -51,28 +47,38 @@ public class SettingsController {
                     port,
                     dbNameField.getText().trim(),
                     userField.getText().trim(),
-                    passwordField.getText()
+                    passwordField.getText(),
+                    schemaField.getText().trim()
             );
 
-            // 1. Проверяем подключение
-            if (DatabaseManager.checkConnection(newSettings)) {
-                // 2. Сохраняем, если успешно
-                settingsService.saveSettings(newSettings);
-                saveSuccessful = true;
-                showAlert(Alert.AlertType.INFORMATION, "Успех", "Настройки сохранены. Подключение проверено.");
 
-                // 3. Закрываем окно
-                closeWindow();
+            // Пытаемся подключиться и проверить схему
+            DatabaseManager.ValidationResult result = DatabaseManager.checkConnectionAndSchema(newSettings);
 
-                // 4. Показываем главный экран (если он еще не показан)
-                if (mainApp != null) {
-                    mainApp.showMainWindow();
-                }
+            switch (result) {
+                case SUCCESS:
+                    settingsService.saveSettings(newSettings);
+                    saveSuccessful = true;
+                    showAlert(Alert.AlertType.INFORMATION, "Успех", "Настройки сохранены. Подключение проверено.");
+                    closeWindow();
 
-            } else {
-                // Ошибка: уведомляем пользователя
-                showAlert(Alert.AlertType.ERROR, "Ошибка подключения", "Не удалось подключиться к БД с этими параметрами. Проверьте верность данных.");
+                    // Говорим главному приложению, что пора показать главный экран
+                    if (mainApp != null) {
+                        mainApp.showMainWindow();
+                    }
+                    break;
+
+                case SCHEMA_NOT_FOUND:
+                    // Ошибка: схема не найдена
+                    showAlert(Alert.AlertType.ERROR, "Ошибка схемы", "Такой схемы не существует! Проверьте, правильно ли ввели название схемы.");
+                    break;
+
+                case CONNECTION_FAILED:
+                    // Ошибка: не удалось подключиться
+                    showAlert(Alert.AlertType.ERROR, "Ошибка подключения", "Не удалось подключиться к БД. Проверьте хост, порт, имя БД, логин и пароль.");
+                    break;
             }
+
         } catch (NumberFormatException e) {
             showAlert(Alert.AlertType.ERROR, "Ошибка ввода", "Порт должен быть числом.");
         }
